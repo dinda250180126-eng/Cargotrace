@@ -52,8 +52,8 @@ class ShipmentController extends Controller
         $notFound = false;
 
         if ($trackingNumber !== '') {
-            $shipment = Shipment::with(['origin', 'destination', 'trackingEvents'])
-                ->where('tracking_number', $trackingNumber)
+            $shipment = Shipment::with(['origin', 'destination', 'trackingEvents', 'exceptions'])
+                ->whereRaw('LOWER(tracking_number) = ?', [mb_strtolower($trackingNumber)])
                 ->first();
 
             if ($shipment) {
@@ -83,7 +83,7 @@ class ShipmentController extends Controller
             return redirect()->back()->with('error', 'Masukkan nomor resi terlebih dahulu.');
         }
 
-        $shipment = Shipment::where('tracking_number', $trackingNumber)->first();
+        $shipment = Shipment::whereRaw('LOWER(tracking_number) = ?', [mb_strtolower($trackingNumber)])->first();
 
         if (! $shipment) {
             return redirect()->back()->with('error', "Nomor resi '{$trackingNumber}' tidak ditemukan.");

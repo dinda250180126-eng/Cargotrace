@@ -335,10 +335,10 @@ class CargoTraceUasTest extends TestCase
         ]);
 
         // Public track page renders for guests
-        $this->get('/track')->assertOk()->assertSee('LACAK PENGIRIMAN');
+        $this->get('/track')->assertOk()->assertSee('Lacak Pengiriman');
 
-        // Public search finds shipment and displays tracking status
-        $this->get('/track?tracking_number=PUB-001')
+        // Public search finds shipment (case-insensitive) and displays tracking status
+        $this->get('/track?tracking_number=pub-001')
             ->assertOk()
             ->assertSee('PUB-001')
             ->assertSee('Changi Airport (SIN)');
@@ -350,10 +350,10 @@ class CargoTraceUasTest extends TestCase
 
         // Language switch EN / ID persists in session
         $this->from('/track')->get('/lang/en')->assertRedirect('/track');
-        $this->get('/track')->assertOk()->assertSee('TRACK SHIPMENT');
+        $this->get('/track')->assertOk()->assertSee('Track Shipment');
         $this->get('/login')->assertOk()->assertSee('Sign In');
 
         $this->from('/track')->get('/lang/id')->assertRedirect('/track');
-        $this->get('/track')->assertOk()->assertSee('LACAK PENGIRIMAN');
+        $this->get('/track')->assertOk()->assertSee('Lacak Pengiriman');
     }
 }
