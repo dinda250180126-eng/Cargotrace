@@ -314,4 +314,46 @@ class CargoTraceUasTest extends TestCase
         $this->actingAs($env['admin'])->get('/audit-logs')->assertOk();
         $this->actingAs($env['customerA'])->get('/profile')->assertOk();
     }
+
+    public function test_public_track_page_and_language_switcher_work_without_login(): void
+    {
+        $env = $this->createBaseEntities();
+
+        Shipment::create([
+            'tracking_number' => 'PUB-001',
+            'customer_id' => $env['customerA']->id,
+            'carrier_id' => null,
+            'origin_id' => $env['origin']->id,
+            'destination_id' => $env['destination']->id,
+            'cargo_type' => 'Public Track Merch',
+            'weight' => 1.5,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(2),
+            'estimated_arrival' => now()->addDays(2),
+            'status' => 'IN_TRANSIT',
+            'current_location' => 'Changi Airport (SIN)',
+        ]);
+
+        // Public track page renders for guests
+        $this->get('/track')->assertOk()->assertSee('LACAK PENGIRIMAN');
+
+        // Public search finds shipment and displays tracking status
+        $this->get('/track?tracking_number=PUB-001')
+            ->assertOk()
+            ->assertSee('PUB-001')
+            ->assertSee('Changi Airport (SIN)');
+
+        // Unknown tracking number displays friendly notice
+        $this->get('/track?tracking_number=NOT-EXIST-999')
+            ->assertOk()
+            ->assertSee('NOT-EXIST-999');
+
+        // Language switch EN / ID persists in session
+        $this->from('/track')->get('/lang/en')->assertRedirect('/track');
+        $this->get('/track')->assertOk()->assertSee('TRACK SHIPMENT');
+        $this->get('/login')->assertOk()->assertSee('Sign In');
+
+        $this->from('/track')->get('/lang/id')->assertRedirect('/track');
+        $this->get('/track')->assertOk()->assertSee('LACAK PENGIRIMAN');
+    }
 }

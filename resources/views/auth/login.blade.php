@@ -1,10 +1,13 @@
+@php
+    $isEn = app()->getLocale() === 'en';
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login - CargoTrace</title>
-    
+    <title>{{ $isEn ? 'Sign In - CargoTrace' : 'Login - CargoTrace' }}</title>
+
     <!-- Script Ajaib Tailwind CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -35,10 +38,27 @@
     <div class="absolute inset-0 bg-gradient-to-br from-navy-dark/95 via-blue-900/80 to-blue-500/60 z-0"></div>
 
     <!-- Kartu Login Navy (Mengambang di Tengah) -->
-    <div class="relative z-10 bg-navy-dark/95 backdrop-blur-md p-10 sm:p-12 rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] w-full max-w-[400px] border border-white/10">
-        
+    <div class="relative z-10 bg-navy-dark/95 backdrop-blur-md p-8 sm:p-12 rounded-[1.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] w-full max-w-[420px] border border-white/10">
+
+        <!-- Baris Atas: Lacak Resi Publik & Toggle Bahasa ID/EN -->
+        <div class="flex items-center justify-between mb-6">
+            <a href="{{ route('track.public') }}" class="text-xs font-bold text-sky-200 hover:text-white transition-colors">
+                &larr; {{ $isEn ? 'Track Shipment' : 'Lacak Resi' }}
+            </a>
+            <div class="inline-flex rounded-xl bg-white/10 p-1 text-xs font-black">
+                <a href="{{ route('lang.switch', 'id') }}"
+                   class="px-2.5 py-1 rounded-lg transition {{ !$isEn ? 'bg-white text-navy-dark shadow-sm' : 'text-white/80 hover:text-white' }}">
+                    ID
+                </a>
+                <a href="{{ route('lang.switch', 'en') }}"
+                   class="px-2.5 py-1 rounded-lg transition {{ $isEn ? 'bg-white text-navy-dark shadow-sm' : 'text-white/80 hover:text-white' }}">
+                    EN
+                </a>
+            </div>
+        </div>
+
         <!-- Judul -->
-        <h2 class="text-4xl font-black text-white text-center mb-10 tracking-wide">Login</h2>
+        <h2 class="text-4xl font-black text-white text-center mb-8 tracking-wide">{{ $isEn ? 'Sign In' : 'Login' }}</h2>
 
         <!-- Pesan Error Bawaan Laravel -->
         <x-auth-session-status class="mb-4 text-white font-bold" :status="session('status')" />
@@ -50,7 +70,7 @@
             <div>
                 <div class="relative">
                     <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
-                           placeholder="Username"
+                           placeholder="{{ $isEn ? 'Email Address' : 'Email' }}"
                            class="w-full bg-blue-accent text-white placeholder-blue-100 border-none rounded-full px-6 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-white transition-all shadow-inner">
                     <!-- Ikon User -->
                     <div class="absolute right-5 top-4 text-white">
@@ -64,7 +84,7 @@
             <div>
                 <div class="relative">
                     <input id="password" type="password" name="password" required
-                           placeholder="Password"
+                           placeholder="{{ $isEn ? 'Password' : 'Kata Sandi' }}"
                            class="w-full bg-blue-accent text-white placeholder-blue-100 border-none rounded-full px-6 py-4 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-white transition-all shadow-inner">
                     <!-- Ikon Gembok -->
                     <div class="absolute right-5 top-4 text-white">
@@ -78,7 +98,7 @@
             <div class="flex justify-start">
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}" class="text-sm font-bold text-white hover:text-sky-200 transition-colors">
-                        Forgot Password?
+                        {{ $isEn ? 'Forgot Password?' : 'Lupa Kata Sandi?' }}
                     </a>
                 @endif
             </div>
@@ -86,12 +106,12 @@
             <!-- Tombol Login -->
             <div class="pt-4">
                 <button type="submit" class="w-full bg-white text-navy-dark hover:bg-gray-100 font-black text-lg py-3.5 rounded-full shadow-xl transition-transform transform hover:-translate-y-1">
-                    Login
+                    {{ $isEn ? 'Sign In' : 'Masuk' }}
                 </button>
             </div>
 
         </form>
     </div>
-    
+
 </body>
 </html>

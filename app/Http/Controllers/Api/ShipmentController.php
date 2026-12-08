@@ -20,10 +20,11 @@ class ShipmentController extends Controller
         }
 
         if ($search = trim((string) $request->input('search'))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('tracking_number', 'LIKE', "%{$search}%")
-                    ->orWhere('cargo_type', 'LIKE', "%{$search}%")
-                    ->orWhere('current_location', 'LIKE', "%{$search}%");
+            $like = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $query->where(function ($q) use ($search, $like) {
+                $q->where('tracking_number', $like, "%{$search}%")
+                    ->orWhere('cargo_type', $like, "%{$search}%")
+                    ->orWhere('current_location', $like, "%{$search}%");
             });
         }
 

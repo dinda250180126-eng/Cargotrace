@@ -14,8 +14,9 @@ class LocationController extends Controller
         $search = $request->input('search');
 
         if ($search) {
-            $locations = Location::where('name', 'LIKE', "%{$search}%")
-                ->orWhere('country_code', 'LIKE', "%{$search}%")
+            $like = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $locations = Location::where('name', $like, "%{$search}%")
+                ->orWhere('country_code', $like, "%{$search}%")
                 ->paginate(20);
         } else {
             $locations = Location::paginate(20);

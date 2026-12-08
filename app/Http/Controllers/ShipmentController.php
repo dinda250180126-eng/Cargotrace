@@ -24,10 +24,11 @@ class ShipmentController extends Controller
         }
 
         if ($search = trim((string) $request->input('search'))) {
-            $query->where(function ($q) use ($search) {
-                $q->where('tracking_number', 'LIKE', "%{$search}%")
-                    ->orWhere('cargo_type', 'LIKE', "%{$search}%")
-                    ->orWhere('current_location', 'LIKE', "%{$search}%");
+            $like = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+            $query->where(function ($q) use ($search, $like) {
+                $q->where('tracking_number', $like, "%{$search}%")
+                    ->orWhere('cargo_type', $like, "%{$search}%")
+                    ->orWhere('current_location', $like, "%{$search}%");
             });
         }
 
@@ -38,6 +39,40 @@ class ShipmentController extends Controller
         $shipments = $query->paginate(10);
 
         return view('shipments.index', compact('shipments'));
+    }
+
+    public function publicTrack(Request $request, EtaService $etaService)
+    {
+        $trackingNumber = trim((string) $request->input('tracking_number'));
+        $shipment = null;
+        $etaAnalysis = null;
+        $originCoordsPreset = null;
+        $destCoordsPreset = null;
+        $trackingPoints = [];
+        $notFound = false;
+
+        if ($trackingNumber !== '') {
+            $shipment = Shipment::with(['origin', 'destination', 'trackingEvents'])
+                ->where('tracking_number', $trackingNumber)
+                ->first();
+
+            if ($shipment) {
+                $etaAnalysis = $etaService->calculateDelay($shipment);
+                [$originCoordsPreset, $destCoordsPreset, $trackingPoints] = $this->extractMapData($shipment);
+            } else {
+                $notFound = true;
+            }
+        }
+
+        return view('track', compact(
+            'trackingNumber',
+            'shipment',
+            'etaAnalysis',
+            'originCoordsPreset',
+            'destCoordsPreset',
+            'trackingPoints',
+            'notFound'
+        ));
     }
 
     public function track(Request $request)
@@ -102,21 +137,7 @@ class ShipmentController extends Controller
         $shipment->load(['origin', 'destination', 'carrier', 'trackingEvents.creator', 'exceptions']);
         $etaAnalysis = $etaService->calculateDelay($shipment);
         $allowedNextStatuses = TrackingService::VALID_TRANSITIONS[$shipment->status] ?? [];
-
-        $originCoordsPreset = ($shipment->origin && $shipment->origin->latitude && $shipment->origin->longitude)
-            ? [(float) $shipment->origin->latitude, (float) $shipment->origin->longitude]
-            : null;
-        $destCoordsPreset = ($shipment->destination && $shipment->destination->latitude && $shipment->destination->longitude)
-            ? [(float) $shipment->destination->latitude, (float) $shipment->destination->longitude]
-            : null;
-        $trackingPoints = $shipment->trackingEvents->map(function ($ev) {
-            return [
-                'status' => $ev->status,
-                'location' => $ev->location_name,
-                'lat' => $ev->latitude !== null ? (float) $ev->latitude : null,
-                'lng' => $ev->longitude !== null ? (float) $ev->longitude : null,
-            ];
-        })->values()->all();
+        [$originCoordsPreset, $destCoordsPreset, $trackingPoints] = $this->extractMapData($shipment);
 
         return view('shipments.show', compact(
             'shipment',
@@ -126,6 +147,26 @@ class ShipmentController extends Controller
             'destCoordsPreset',
             'trackingPoints'
         ));
+    }
+
+    private function extractMapData(Shipment $shipment): array
+    {
+        $originCoords = ($shipment->origin && $shipment->origin->latitude && $shipment->origin->longitude)
+            ? [(float) $shipment->origin->latitude, (float) $shipment->origin->longitude]
+            : null;
+        $destCoords = ($shipment->destination && $shipment->destination->latitude && $shipment->destination->longitude)
+            ? [(float) $shipment->destination->latitude, (float) $shipment->destination->longitude]
+            : null;
+        $points = $shipment->trackingEvents->map(function ($ev) {
+            return [
+                'status' => $ev->status,
+                'location' => $ev->location_name,
+                'lat' => $ev->latitude !== null ? (float) $ev->latitude : null,
+                'lng' => $ev->longitude !== null ? (float) $ev->longitude : null,
+            ];
+        })->values()->all();
+
+        return [$originCoords, $destCoords, $points];
     }
 
     public function destroy(Shipment $shipment)

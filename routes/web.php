@@ -16,6 +16,16 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+// Halaman Lacak Resi Publik (tanpa harus login) & pengalih bahasa ID/EN
+Route::get('/track', [ShipmentController::class, 'publicTrack'])->name('track.public');
+Route::get('/lang/{locale}', function (string $locale) {
+    if (in_array($locale, ['id', 'en'], true)) {
+        session(['locale' => $locale]);
+    }
+
+    return redirect()->back();
+})->name('lang.switch');
+
 // RUTE DASHBOARD SUDAH DIPERBARUI UNTUK MENGIRIM DATA STATISTIK & GRAFIK
 Route::get('/dashboard', function () {
     $query = Shipment::query();
