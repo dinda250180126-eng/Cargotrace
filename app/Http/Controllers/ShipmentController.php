@@ -103,7 +103,29 @@ class ShipmentController extends Controller
         $etaAnalysis = $etaService->calculateDelay($shipment);
         $allowedNextStatuses = TrackingService::VALID_TRANSITIONS[$shipment->status] ?? [];
 
-        return view('shipments.show', compact('shipment', 'etaAnalysis', 'allowedNextStatuses'));
+        $originCoordsPreset = ($shipment->origin && $shipment->origin->latitude && $shipment->origin->longitude)
+            ? [(float) $shipment->origin->latitude, (float) $shipment->origin->longitude]
+            : null;
+        $destCoordsPreset = ($shipment->destination && $shipment->destination->latitude && $shipment->destination->longitude)
+            ? [(float) $shipment->destination->latitude, (float) $shipment->destination->longitude]
+            : null;
+        $trackingPoints = $shipment->trackingEvents->map(function ($ev) {
+            return [
+                'status' => $ev->status,
+                'location' => $ev->location_name,
+                'lat' => $ev->latitude !== null ? (float) $ev->latitude : null,
+                'lng' => $ev->longitude !== null ? (float) $ev->longitude : null,
+            ];
+        })->values()->all();
+
+        return view('shipments.show', compact(
+            'shipment',
+            'etaAnalysis',
+            'allowedNextStatuses',
+            'originCoordsPreset',
+            'destCoordsPreset',
+            'trackingPoints'
+        ));
     }
 
     public function destroy(Shipment $shipment)

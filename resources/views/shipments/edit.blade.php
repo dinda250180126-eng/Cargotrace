@@ -72,16 +72,6 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Carrier / Ekspedisi (Opsional)</label>
-                        <select name="carrier_id" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3">
-                            <option value="">-- Select Carrier --</option>
-                            @foreach ($carriers as $carrier)
-                                <option value="{{ $carrier->id }}" {{ old('carrier_id', $shipment->carrier_id) == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }} ({{ $carrier->code }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 bg-indigo-50/50 rounded-2xl border border-indigo-50">
                         <div>
                             <label class="block text-indigo-900 font-extrabold text-sm uppercase tracking-wider mb-2">Origin Airport</label>

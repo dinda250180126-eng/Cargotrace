@@ -7,8 +7,10 @@
         </div>
     </x-slot>
 
+    @if(Auth::user()->role !== 'customer')
     <!-- Memanggil Library Chart.js untuk Grafik -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    @endif
 
     <!-- BACKGROUND CLEAN PUTIH & ABU-ABU -->
     <div class="py-8 min-h-screen bg-slate-50">
@@ -86,9 +88,10 @@
                 </div>
             </div>
 
-            <!-- 3. Grafik & Akses Cepat -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 3. Grafik (Admin/Operator saja) & Akses Cepat -->
+            <div class="grid grid-cols-1 {{ Auth::user()->role !== 'customer' ? 'lg:grid-cols-3' : '' }} gap-6">
                 
+                @if(Auth::user()->role !== 'customer')
                 <!-- Grafik Chart.js -->
                 <div class="lg:col-span-2 bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 border border-gray-100 p-8 flex flex-col">
                     <h3 class="text-lg font-black text-blue-950 mb-6 border-b border-gray-100 pb-3">Distribusi Status Pengiriman</h3>
@@ -96,6 +99,7 @@
                         <canvas id="statusChart"></canvas>
                     </div>
                 </div>
+                @endif
 
                 <!-- Akses Cepat (Quick Actions) dengan Efek Timbul 3D -->
                 <div class="bg-white rounded-[2rem] shadow-xl shadow-gray-200/50 border border-gray-100 p-8 flex flex-col">
@@ -181,6 +185,7 @@
         </div>
     </div>
 
+    @if(Auth::user()->role !== 'customer')
     <!-- Script Inisialisasi Grafik Chart.js (Biru Tua) -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
@@ -229,4 +234,5 @@
             });
         });
     </script>
+    @endif
 </x-app-layout>

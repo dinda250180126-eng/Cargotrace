@@ -64,7 +64,7 @@
                         </div>
                     </div>
 
-                    <!-- 2. Schedule & Carrier -->
+                    <!-- 2. Schedule -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                         <div>
                             <label class="block text-gray-700 font-bold mb-2">Departure Schedule</label>
@@ -78,16 +78,6 @@
                             <label class="block text-gray-700 font-bold mb-2">Estimated Arrival (Opsional)</label>
                             <input type="datetime-local" name="estimated_arrival" value="{{ old('estimated_arrival') }}" class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="block text-gray-700 font-bold mb-2">Carrier / Ekspedisi (Opsional)</label>
-                        <select name="carrier_id" class="w-full border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            <option value="">-- Select Carrier --</option>
-                            @foreach ($carriers as $carrier)
-                                <option value="{{ $carrier->id }}" {{ old('carrier_id') == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }} ({{ $carrier->code }})</option>
-                            @endforeach
-                        </select>
                     </div>
 
                     <!-- 3. Locations (KEDUANYA BISA DICARI SECARA BEBAS) -->

@@ -273,4 +273,45 @@ class CargoTraceUasTest extends TestCase
             ->get('/audit-logs')
             ->assertOk();
     }
+
+    public function test_all_web_pages_render_for_roles_and_customer_has_no_dashboard_chart(): void
+    {
+        $env = $this->createBaseEntities();
+
+        $shipment = Shipment::create([
+            'tracking_number' => 'RENDER-001',
+            'customer_id' => $env['customerA']->id,
+            'carrier_id' => null,
+            'origin_id' => $env['origin']->id,
+            'destination_id' => $env['destination']->id,
+            'cargo_type' => 'Test Cargo',
+            'weight' => 3.5,
+            'expected_departure' => now(),
+            'expected_arrival' => now()->addDays(2),
+            'estimated_arrival' => now()->addDays(2)->addHours(4),
+            'status' => 'IN_TRANSIT',
+            'current_location' => 'Changi Airport',
+        ]);
+
+        // Dashboard: Admin & Operator see chart; Customer does NOT see chart
+        $this->actingAs($env['admin'])->get('/dashboard')->assertOk()->assertSee('Distribusi Status Pengiriman');
+        $this->actingAs($env['operator'])->get('/dashboard')->assertOk()->assertSee('Distribusi Status Pengiriman');
+        $this->actingAs($env['customerA'])->get('/dashboard')->assertOk()->assertDontSee('Distribusi Status Pengiriman');
+
+        // Shipment detail, create, edit (no Carrier dropdown on create/edit, no ParseError on show)
+        $this->actingAs($env['customerA'])->get("/shipments/{$shipment->id}")->assertOk()->assertSee('RENDER-001');
+        $this->actingAs($env['operator'])->get("/shipments/{$shipment->id}")->assertOk()->assertSee('RENDER-001');
+        $this->actingAs($env['admin'])->get("/shipments/{$shipment->id}")->assertOk()->assertSee('RENDER-001');
+
+        $this->actingAs($env['admin'])->get('/shipments/create')->assertOk()->assertDontSee('Carrier / Ekspedisi');
+        $this->actingAs($env['operator'])->get("/shipments/{$shipment->id}/edit")->assertOk()->assertDontSee('Carrier / Ekspedisi');
+
+        // Locations, carriers, users, audit-logs, profile
+        $this->actingAs($env['admin'])->get('/locations')->assertOk();
+        $this->actingAs($env['operator'])->get('/locations/create')->assertOk();
+        $this->actingAs($env['admin'])->get('/carriers')->assertOk();
+        $this->actingAs($env['admin'])->get('/users')->assertOk();
+        $this->actingAs($env['admin'])->get('/audit-logs')->assertOk();
+        $this->actingAs($env['customerA'])->get('/profile')->assertOk();
+    }
 }

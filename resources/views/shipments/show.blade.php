@@ -107,15 +107,9 @@
                             </p>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <span class="text-gray-400 text-xs font-bold uppercase tracking-wider">Carrier</span>
-                                <p class="font-bold text-gray-800 mt-1">{{ $shipment->carrier->name ?? '-' }}</p>
-                            </div>
-                            <div>
-                                <span class="text-gray-400 text-xs font-bold uppercase tracking-wider">Cargo Weight</span>
-                                <p class="font-bold text-gray-800 mt-1">{{ $shipment->cargo_type }} ({{ $shipment->weight }} Kg)</p>
-                            </div>
+                        <div>
+                            <span class="text-gray-400 text-xs font-bold uppercase tracking-wider">Cargo Weight</span>
+                            <p class="font-bold text-gray-800 mt-1">{{ $shipment->cargo_type }} ({{ $shipment->weight }} Kg)</p>
                         </div>
                     </div>
 
@@ -334,14 +328,9 @@
             var originName = rawOrigin ? rawOrigin.split(' (')[0] : '';
             var destName = rawDest ? rawDest.split(' (')[0] : '';
 
-            var originCoordsPreset = @json($shipment->origin && $shipment->origin->latitude && $shipment->origin->longitude ? [(float) $shipment->origin->latitude, (float) $shipment->origin->longitude] : null);
-            var destCoordsPreset = @json($shipment->destination && $shipment->destination->latitude && $shipment->destination->longitude ? [(float) $shipment->destination->latitude, (float) $shipment->destination->longitude] : null);
-            var trackingPoints = @json($shipment->trackingEvents->map(fn ($ev) => [
-                'status' => $ev->status,
-                'location' => $ev->location_name,
-                'lat' => $ev->latitude ? (float) $ev->latitude : null,
-                'lng' => $ev->longitude ? (float) $ev->longitude : null,
-            ])->values());
+            var originCoordsPreset = @json($originCoordsPreset);
+            var destCoordsPreset = @json($destCoordsPreset);
+            var trackingPoints = @json($trackingPoints);
 
             var map = L.map('route-map').setView([20.0, 0.0], 2);
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
