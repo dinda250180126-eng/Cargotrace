@@ -8,9 +8,9 @@ mkdir -p \
     /app/storage/logs \
     /app/bootstrap/cache
 
-# Auto-detect DB_CONNECTION from DB_URL / DATABASE_URL when DB_CONNECTION is unset
+# Auto-detect DB_CONNECTION from DB_URL / DATABASE_URL / POSTGRES_URL when DB_CONNECTION is unset
 if [ -z "${DB_CONNECTION:-}" ]; then
-    DB_DSN="${DB_URL:-${DATABASE_URL:-}}"
+    DB_DSN="${DB_URL:-${DATABASE_URL:-${POSTGRES_URL:-}}}"
     case "$DB_DSN" in
         postgres://*|postgresql://*)
             export DB_CONNECTION=pgsql
