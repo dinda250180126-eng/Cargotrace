@@ -1,0 +1,326 @@
+{
+  "info": {
+    "_postman_id": "cargotrace-uas-collection-2026",
+    "name": "CargoTrace API (UAS Demo)",
+    "description": "Koleksi lengkap REST API CargoTrace untuk pengujian Postman. Jalankan salah satu request Login terlebih dahulu maka Bearer Token akan otomatis tersimpan untuk request lainnya.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://cargotrace-75ri.vercel.app/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Security",
+      "item": [
+        {
+          "name": "Login - Operator (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "    pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"operator@cargotrace.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Login - Admin (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "    pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@cargotrace.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Login - Customer Dinda (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.token) {",
+                  "    pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dinda@customer.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/login"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/user"
+          }
+        },
+        {
+          "name": "Test Unauthorized Tanpa Token (Expect 401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Shipments (CRUD & RBAC)",
+      "item": [
+        {
+          "name": "List Shipments (Pagination & Search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shipments",
+              "host": ["{{base_url}}"],
+              "path": ["shipments"],
+              "query": [
+                { "key": "search", "value": "CARGO-KR-001", "disabled": true },
+                { "key": "status", "value": "IN_TRANSIT", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Show Shipment Detail (#1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments/1"
+          }
+        },
+        {
+          "name": "Show Shipment Milik Admin (#3 - Test 403 Jika Login Customer)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments/3"
+          }
+        },
+        {
+          "name": "Create New Shipment (Operator / Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tracking_number\": \"CARGO-POSTMAN-001\",\n  \"customer_id\": 3,\n  \"carrier_id\": 1,\n  \"origin_id\": 1,\n  \"destination_id\": 2,\n  \"cargo_type\": \"K-Pop Merch Postman\",\n  \"weight\": 7.5,\n  \"expected_departure\": \"2026-12-10 09:00:00\",\n  \"expected_arrival\": \"2026-12-12 15:00:00\",\n  \"estimated_arrival\": \"2026-12-12 20:00:00\"\n}"
+            },
+            "url": "{{base_url}}/shipments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Tracking, Lifecycle & ETA",
+      "item": [
+        {
+          "name": "Get Chronological Tracking Events (#1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments/1/tracking"
+          }
+        },
+        {
+          "name": "Test Invalid Transition BOOKED -> DELIVERED (Expect 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DELIVERED\",\n  \"location_name\": \"Jakarta\",\n  \"description\": \"Test lompat status tidak valid\"\n}"
+            },
+            "url": "{{base_url}}/shipments/2/tracking"
+          }
+        },
+        {
+          "name": "Update Valid Status BOOKED -> PICKED_UP (#2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PICKED_UP\",\n  \"location_name\": \"Incheon Cargo Terminal 2\",\n  \"latitude\": 37.4602,\n  \"longitude\": 126.4407,\n  \"description\": \"Kargo sudah diambil kurir menuju pesawat\"\n}"
+            },
+            "url": "{{base_url}}/shipments/2/tracking"
+          }
+        },
+        {
+          "name": "Check ETA & Delay Analysis (#1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments/1/eta"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Exceptions, Locations & Carriers",
+      "item": [
+        {
+          "name": "List Exceptions (#1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/shipments/1/exceptions"
+          }
+        },
+        {
+          "name": "Log New Exception (#1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"WEATHER_DELAY\",\n  \"severity\": \"LOW\",\n  \"description\": \"Penundaan cuaca ringan di bandara transit\"\n}"
+            },
+            "url": "{{base_url}}/shipments/1/exceptions"
+          }
+        },
+        {
+          "name": "Resolve Exception (#1)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\"\n}"
+            },
+            "url": "{{base_url}}/exceptions/1"
+          }
+        },
+        {
+          "name": "Search Locations (Soekarno)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/locations?search=Soekarno"
+          }
+        },
+        {
+          "name": "List Carriers",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/carriers"
+          }
+        }
+      ]
+    }
+  ]
+}

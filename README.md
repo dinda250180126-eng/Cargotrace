@@ -92,9 +92,10 @@ To access the Admin dashboard, you can manually update your role to admin in you
 
 ## 📚 Documentation & Diagrams
 
-- **ERD:** [ERD WEB Cargotrace.png](./ERD%20WEB%20Cargotrace.png)
+- **ERD (Updated):** [docs/ERD.md](./docs/ERD.md) | [ERD_CargoTrace_Terbaru.png](./docs/ERD_CargoTrace_Terbaru.png)
 - **System Architecture & Business Rules:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
 - **REST API Reference:** [docs/API_DOCS.md](./docs/API_DOCS.md)
+- **Postman Collection:** [docs/CargoTrace.postman_collection.json](./docs/CargoTrace.postman_collection.json)
 
 ## 👥 Demo Accounts (Seeder)
 
