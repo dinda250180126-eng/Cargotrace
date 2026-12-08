@@ -2,8 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Models\Carrier;
+use App\Models\Location;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -13,50 +15,52 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // 1. Suntik Data Akun Pengguna (Users)
-        DB::table('users')->insert([
+        User::firstOrCreate(
+            ['email' => 'admin@cargotrace.com'],
             [
                 'name' => 'Admin Utama',
-                'email' => 'admin@cargotrace.com',
-                'password' => Hash::make('password123'), // Password disamakan semua biar gampang
+                'password' => Hash::make('password123'),
                 'role' => 'admin',
-            ],
+                'email_verified_at' => now(),
+            ]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'operator@cargotrace.com'],
             [
                 'name' => 'Operator Logistik',
-                'email' => 'operator@cargotrace.com',
                 'password' => Hash::make('password123'),
                 'role' => 'operator',
-            ],
+                'email_verified_at' => now(),
+            ]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'dinda@customer.com'],
             [
-                'name' => 'Dinda Customer', // Ini akun pelanggan untuk ngetes resi album K-Pop nanti
-                'email' => 'dinda@customer.com',
+                'name' => 'Dinda Customer',
                 'password' => Hash::make('password123'),
                 'role' => 'customer',
+                'email_verified_at' => now(),
             ]
-        ]);
+        );
 
-        // 2. Suntik Data Ekspedisi (Carriers)
-        DB::table('carriers')->insert([
-            ['name' => 'Korean Air Cargo', 'code' => 'KAC'],
-            ['name' => 'Garuda Indonesia Cargo', 'code' => 'GIA'],
-        ]);
+        Carrier::firstOrCreate(['code' => 'KAC'], ['name' => 'Korean Air Cargo']);
+        Carrier::firstOrCreate(['code' => 'GIA'], ['name' => 'Garuda Indonesia Cargo']);
 
-        // 3. Suntik Data Lokasi Utama (Locations)
-        DB::table('locations')->insert([
-            [
-                'name' => 'Incheon International Airport', 
-                'country_code' => 'KR', 
-                'latitude' => 37.4602, 
-                'longitude' => 126.4407
-            ],
-            [
-                'name' => 'Soekarno-Hatta International Airport', 
-                'country_code' => 'ID', 
-                'latitude' => -6.1256, 
-                'longitude' => 106.6558
-            ],
-        ]);
+        Location::firstOrCreate(
+            ['name' => 'Incheon International Airport'],
+            ['country_code' => 'KR', 'latitude' => 37.4602, 'longitude' => 126.4407]
+        );
 
-        $this->call(LocationSeeder::class);
+        Location::firstOrCreate(
+            ['name' => 'Soekarno-Hatta International Airport'],
+            ['country_code' => 'ID', 'latitude' => -6.1256, 'longitude' => 106.6558]
+        );
+
+        $this->call([
+            LocationSeeder::class,
+            ShipmentSeeder::class,
+        ]);
     }
 }

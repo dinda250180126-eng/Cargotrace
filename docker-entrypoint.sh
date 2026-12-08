@@ -35,7 +35,7 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
     fi
 fi
 
-# Run migrations and initial seed when users or locations are missing (non-fatal on transient DB errors)
+# Run migrations and initial seed when users, locations, or shipments are empty
 if php artisan migrate --force --no-interaction; then
     COUNTS=$(php -r '
         require "/app/vendor/autoload.php";
@@ -44,19 +44,26 @@ if php artisan migrate --force --no-interaction; then
         try {
             $users = Illuminate\Support\Facades\DB::table("users")->count();
             $locations = Illuminate\Support\Facades\DB::table("locations")->count();
-            echo $users . ":" . $locations;
+            $shipments = Illuminate\Support\Facades\DB::table("shipments")->count();
+            echo $users . ":" . $locations . ":" . $shipments;
         } catch (Throwable $e) {
-            echo "-1:-1";
+            echo "-1:-1:-1";
         }
-    ' 2>/dev/null || echo "-1:-1")
+    ' 2>/dev/null || echo "-1:-1:-1")
 
     USER_COUNT=$(echo "$COUNTS" | cut -d: -f1)
     LOCATION_COUNT=$(echo "$COUNTS" | cut -d: -f2)
+    SHIPMENT_COUNT=$(echo "$COUNTS" | cut -d: -f3)
 
     if [ "$USER_COUNT" = "0" ]; then
         php artisan db:seed --force --no-interaction || echo "Warning: DatabaseSeeder failed"
-    elif [ "$LOCATION_COUNT" != "-1" ] && [ "$LOCATION_COUNT" -le 25 ]; then
-        php artisan db:seed --class=LocationSeeder --force --no-interaction || echo "Warning: LocationSeeder failed"
+    else
+        if [ "$LOCATION_COUNT" != "-1" ] && [ "$LOCATION_COUNT" -le 25 ]; then
+            php artisan db:seed --class=LocationSeeder --force --no-interaction || echo "Warning: LocationSeeder failed"
+        fi
+        if [ "$SHIPMENT_COUNT" = "0" ]; then
+            php artisan db:seed --class=ShipmentSeeder --force --no-interaction || echo "Warning: ShipmentSeeder failed"
+        fi
     fi
 else
     echo "Warning: database migration skipped or failed at container startup"

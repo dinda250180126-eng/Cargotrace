@@ -57,15 +57,29 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
                             <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Departure Schedule</label>
-                            <input type="datetime-local" name="expected_departure" value="{{ old('expected_departure', $shipment->expected_departure) }}" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3" required>
+                            <input type="datetime-local" name="expected_departure" value="{{ old('expected_departure', \Carbon\Carbon::parse($shipment->expected_departure)->format('Y-m-d\TH:i')) }}" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3" required>
                         </div>
                         <div>
-                            <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Estimated Arrival</label>
-                            <input type="datetime-local" name="expected_arrival" value="{{ old('expected_arrival', $shipment->expected_arrival) }}" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3" required>
+                            <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Expected Arrival</label>
+                            <input type="datetime-local" name="expected_arrival" value="{{ old('expected_arrival', \Carbon\Carbon::parse($shipment->expected_arrival)->format('Y-m-d\TH:i')) }}" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3" required>
                         </div>
+                        <div>
+                            <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Estimated Arrival (ETA)</label>
+                            <input type="datetime-local" name="estimated_arrival" value="{{ old('estimated_arrival', $shipment->estimated_arrival ? \Carbon\Carbon::parse($shipment->estimated_arrival)->format('Y-m-d\TH:i') : '') }}" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Carrier / Ekspedisi (Opsional)</label>
+                        <select name="carrier_id" class="w-full border-gray-200 rounded-xl shadow-sm focus:border-fuchsia-500 focus:ring-fuchsia-500 py-3">
+                            <option value="">-- Select Carrier --</option>
+                            @foreach ($carriers as $carrier)
+                                <option value="{{ $carrier->id }}" {{ old('carrier_id', $shipment->carrier_id) == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }} ({{ $carrier->code }})</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-5 bg-indigo-50/50 rounded-2xl border border-indigo-50">
@@ -96,8 +110,17 @@
                                 <option value="BOOKED" {{ $shipment->status == 'BOOKED' ? 'selected' : '' }}>Flight Booked</option>
                                 <option value="PICKED_UP" {{ $shipment->status == 'PICKED_UP' ? 'selected' : '' }}>Picked Up</option>
                                 <option value="IN_TRANSIT" {{ $shipment->status == 'IN_TRANSIT' ? 'selected' : '' }}>In Transit (Flying)</option>
+                                <option value="DELAYED" {{ $shipment->status == 'DELAYED' ? 'selected' : '' }}>Delayed</option>
+                                <option value="EXCEPTION" {{ $shipment->status == 'EXCEPTION' ? 'selected' : '' }}>Exception</option>
                                 <option value="DELIVERED" {{ $shipment->status == 'DELIVERED' ? 'selected' : '' }}>Delivered to Destination</option>
+                                <option value="CANCELLED" {{ $shipment->status == 'CANCELLED' ? 'selected' : '' }}>Cancelled</option>
+                                <option value="RETURNED" {{ $shipment->status == 'RETURNED' ? 'selected' : '' }}>Returned</option>
                             </select>
+                            @if(!empty($allowedNextStatuses))
+                                <p class="text-xs text-indigo-700 font-bold mt-1">Transisi berikutnya yang valid: {{ implode(', ', $allowedNextStatuses) }}</p>
+                            @else
+                                <p class="text-xs text-gray-500 font-bold mt-1">Status final (tidak dapat diubah ke status lain).</p>
+                            @endif
                         </div>
                         <div>
                             <label class="block text-gray-700 font-extrabold text-sm uppercase tracking-wider mb-2">Weight (Kg)</label>

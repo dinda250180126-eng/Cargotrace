@@ -50,7 +50,7 @@
                         </div>
                         <div>
                             <p class="text-xs font-black text-gray-500 uppercase tracking-widest">Total Pengiriman</p>
-                            <p class="text-4xl font-black text-blue-950 mt-1">{{ \App\Models\Shipment::count() }}</p>
+                            <p class="text-4xl font-black text-blue-950 mt-1">{{ $totalShipments ?? \App\Models\Shipment::count() }}</p>
                         </div>
                     </div>
                     <!-- Rincian Status Mini -->

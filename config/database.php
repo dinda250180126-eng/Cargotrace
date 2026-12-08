@@ -11,11 +11,13 @@ if (extension_loaded('pdo_mysql')) {
     if (! $sslCa && filter_var(env('DB_SSL', false), FILTER_VALIDATE_BOOLEAN) && file_exists('/etc/ssl/certs/ca-certificates.crt')) {
         $sslCa = '/etc/ssl/certs/ca-certificates.crt';
     }
-    $sslAttr = defined('Pdo\Mysql::ATTR_SSL_CA')
-        ? constant('Pdo\Mysql::ATTR_SSL_CA')
-        : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
-    if ($sslCa && $sslAttr) {
-        $mysqlOptions[$sslAttr] = $sslCa;
+    if ($sslCa) {
+        $sslAttr = class_exists(\Pdo\Mysql::class) && defined(\Pdo\Mysql::class.'::ATTR_SSL_CA')
+            ? constant(\Pdo\Mysql::class.'::ATTR_SSL_CA')
+            : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
+        if ($sslAttr) {
+            $mysqlOptions[$sslAttr] = $sslCa;
+        }
     }
 }
 

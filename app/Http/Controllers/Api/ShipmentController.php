@@ -4,75 +4,106 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Shipment;
+use App\Services\EtaService;
+use App\Services\TrackingService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use App\Services\TrackingService;
-use App\Services\EtaService;
 
 class ShipmentController extends Controller
 {
-    // GET /api/shipments (Menampilkan semua data dengan Pagination)
-    public function index()
+    public function index(Request $request)
     {
-        // Mengambil data shipment beserta relasi lokasi (origin & destination), dibatasi 10 per halaman
-        $shipments = Shipment::with(['origin', 'destination'])->paginate(10);
-        
+        $query = Shipment::with(['origin', 'destination', 'carrier'])->latest('id');
+
+        if ($request->user()->role === 'customer') {
+            $query->where('customer_id', $request->user()->id);
+        }
+
+        if ($search = trim((string) $request->input('search'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('tracking_number', 'LIKE', "%{$search}%")
+                    ->orWhere('cargo_type', 'LIKE', "%{$search}%")
+                    ->orWhere('current_location', 'LIKE', "%{$search}%");
+            });
+        }
+
+        if ($status = trim((string) $request->input('status'))) {
+            $query->where('status', $status);
+        }
+
         return response()->json([
             'status' => 'success',
-            'data' => $shipments
+            'data' => $query->paginate(10),
         ], 200);
     }
 
-    // POST /api/shipments (Membuat resi baru)
-    public function store(Request $request)
+    public function store(Request $request, TrackingService $trackingService)
     {
+        if ($request->user()->role === 'customer') {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         try {
             $validated = $request->validate([
                 'tracking_number' => 'required|string|unique:shipments',
+                'customer_id' => 'required|exists:users,id',
+                'carrier_id' => 'nullable|exists:carriers,id',
                 'origin_id' => 'required|exists:locations,id',
                 'destination_id' => 'required|exists:locations,id',
-                'status' => 'required|string',
-                'weight' => 'nullable|numeric',
+                'cargo_type' => 'required|string',
+                'weight' => 'required|numeric',
+                'expected_departure' => 'required|date',
+                'expected_arrival' => 'required|date',
+                'estimated_arrival' => 'nullable|date',
+                'status' => 'sometimes|in:CREATED,BOOKED',
+                'current_location' => 'nullable|string|max:255',
             ]);
 
+            $validated['status'] = $validated['status'] ?? 'CREATED';
             $shipment = Shipment::create($validated);
+            $trackingService->recordInitialEvent($shipment, $request->user()->id);
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Shipment created successfully',
-                'data' => $shipment
-            ], 201); // 201 Created
-
+                'data' => $shipment->fresh(['origin', 'destination', 'carrier', 'trackingEvents']),
+            ], 201);
         } catch (ValidationException $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Validation failed',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         }
     }
 
-    // GET /api/shipments/{id} (Melihat detail 1 resi)
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $shipment = Shipment::with(['origin', 'destination'])->find($id);
+        $shipment = Shipment::with(['origin', 'destination', 'carrier', 'trackingEvents', 'exceptions'])->find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
+        }
+
+        if ($request->user()->role === 'customer' && $shipment->customer_id !== $request->user()->id) {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
         return response()->json([
             'status' => 'success',
-            'data' => $shipment
+            'data' => $shipment,
         ], 200);
     }
 
-    // PUT/PATCH /api/shipments/{id} (Mengupdate data resi)
-    public function update(Request $request, $id)
+    public function update(Request $request, $id, TrackingService $trackingService)
     {
+        if ($request->user()->role === 'customer') {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         $shipment = Shipment::find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
         }
 
@@ -80,31 +111,51 @@ class ShipmentController extends Controller
             $validated = $request->validate([
                 'status' => 'sometimes|required|string',
                 'weight' => 'sometimes|required|numeric',
+                'estimated_arrival' => 'sometimes|nullable|date',
+                'current_location' => 'sometimes|nullable|string|max:255',
+                'exception_note' => 'sometimes|nullable|string',
             ]);
 
-            $shipment->update($validated);
+            if (isset($validated['status']) && $validated['status'] !== $shipment->status) {
+                $trackingService->updateTrackingStatus(
+                    $shipment,
+                    $validated['status'],
+                    null,
+                    $validated['current_location'] ?? null,
+                    null,
+                    null,
+                    $request->user()->id
+                );
+                unset($validated['status']);
+            }
+
+            if (! empty($validated)) {
+                $shipment->update($validated);
+            }
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Shipment updated successfully',
-                'data' => $shipment
+                'data' => $shipment->fresh(['origin', 'destination', 'trackingEvents']),
             ], 200);
-
         } catch (ValidationException $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Validation failed',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         }
     }
 
-    // DELETE /api/shipments/{id} (Menghapus resi)
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        if ($request->user()->role === 'customer') {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         $shipment = Shipment::find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
         }
 
@@ -112,17 +163,20 @@ class ShipmentController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Shipment deleted successfully'
+            'message' => 'Shipment deleted successfully',
         ], 200);
     }
 
-    // GET /api/shipments/{id}/tracking (Melihat riwayat pelacakan)
-    public function getTracking($id)
+    public function getTracking(Request $request, $id)
     {
-        $shipment = Shipment::find($id);
+        $shipment = Shipment::with('trackingEvents')->find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
+        }
+
+        if ($request->user()->role === 'customer' && $shipment->customer_id !== $request->user()->id) {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
         }
 
         return response()->json([
@@ -130,59 +184,69 @@ class ShipmentController extends Controller
             'data' => [
                 'tracking_number' => $shipment->tracking_number,
                 'current_status' => $shipment->status,
-                'updated_at' => $shipment->updated_at
-            ]
+                'current_location' => $shipment->current_location,
+                'updated_at' => $shipment->updated_at,
+                'events' => $shipment->trackingEvents,
+            ],
         ], 200);
     }
 
-    // POST /api/shipments/{id}/tracking (Menambah riwayat/update status pelacakan)
     public function updateTracking(Request $request, $id, TrackingService $trackingService)
     {
+        if ($request->user()->role === 'customer') {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         $shipment = Shipment::find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
         }
 
-        $validated = $request->validate([
-            'status' => 'required|string',
-            'description' => 'nullable|string'
-        ]);
-
         try {
-            // Memanggil Business Logic dari Service Layer
+            $validated = $request->validate([
+                'status' => 'required|string',
+                'location_name' => 'nullable|string|max:255',
+                'latitude' => 'nullable|numeric|between:-90,90',
+                'longitude' => 'nullable|numeric|between:-180,180',
+                'description' => 'nullable|string',
+            ]);
+
             $updatedShipment = $trackingService->updateTrackingStatus(
-                $shipment, 
-                $validated['status'], 
-                $validated['description'] ?? null
+                $shipment,
+                $validated['status'],
+                $validated['description'] ?? null,
+                $validated['location_name'] ?? null,
+                isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+                isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+                $request->user()->id
             );
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Tracking status updated',
-                'data' => $updatedShipment
+                'data' => $updatedShipment,
             ], 200);
-
         } catch (ValidationException $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Validation failed',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         }
     }
 
-    // GET /api/shipments/{id}/eta (Mengecek status ETA & Delay)
-    public function checkEta($id, EtaService $etaService)
+    public function checkEta(Request $request, $id, EtaService $etaService)
     {
         $shipment = Shipment::find($id);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['status' => 'error', 'message' => 'Shipment not found'], 404);
         }
 
-        // Memanggil Business Logic dari EtaService
-        $delayStatus = $etaService->calculateDelay($shipment);
+        if ($request->user()->role === 'customer' && $shipment->customer_id !== $request->user()->id) {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
 
         return response()->json([
             'status' => 'success',
@@ -190,8 +254,8 @@ class ShipmentController extends Controller
                 'tracking_number' => $shipment->tracking_number,
                 'expected_arrival' => $shipment->expected_arrival,
                 'estimated_arrival' => $shipment->estimated_arrival,
-                'delay_analysis' => $delayStatus
-            ]
+                'delay_analysis' => $etaService->calculateDelay($shipment),
+            ],
         ], 200);
     }
 }

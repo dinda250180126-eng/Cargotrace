@@ -27,6 +27,29 @@
             </div>
             @endif
 
+            <!-- Filter & Pencarian -->
+            <div class="bg-white p-6 rounded-[2rem] shadow-xl shadow-gray-200/50 border border-gray-100">
+                <form action="/shipments" method="GET" class="flex flex-col sm:flex-row gap-4">
+                    <input type="text" name="search" value="{{ request('search') }}"
+                           placeholder="Cari nomor resi, barang, atau lokasi saat ini..."
+                           class="w-full sm:flex-1 px-4 py-3 bg-gray-50 border-gray-200 text-gray-900 font-bold rounded-xl shadow-sm focus:border-blue-500 focus:ring-blue-500 focus:bg-white">
+                    <select name="status" class="px-4 py-3 bg-gray-50 border-gray-200 text-gray-900 font-bold rounded-xl shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="">Semua Status</option>
+                        @foreach(['CREATED','BOOKED','PICKED_UP','IN_TRANSIT','DELAYED','EXCEPTION','DELIVERED','CANCELLED','RETURNED'] as $st)
+                            <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-black px-6 py-3 rounded-xl shadow-md transition-all">
+                        FILTER
+                    </button>
+                    @if(request('search') || request('status'))
+                        <a href="/shipments" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-black px-5 py-3 rounded-xl flex items-center justify-center shadow-sm transition-all">
+                            RESET
+                        </a>
+                    @endif
+                </form>
+            </div>
+
             <!-- KONTAINER TABEL UTAMA (Corporate Blue Style) -->
             <div class="bg-white shadow-xl shadow-gray-200/50 rounded-[2rem] border border-gray-100 overflow-hidden flex flex-col">
                 <div class="overflow-x-auto">
@@ -139,6 +162,12 @@
                         </tbody>
                     </table>
                 </div>
+
+                @if(method_exists($shipments, 'links'))
+                <div class="p-6 border-t border-gray-100 bg-white">
+                    {{ $shipments->appends(request()->query())->links() }}
+                </div>
+                @endif
             </div>
 
         </div>

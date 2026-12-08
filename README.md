@@ -90,6 +90,19 @@ If you don't have an account, the system will automatically create one for you a
 
 To access the Admin dashboard, you can manually update your role to admin in your database or use the default admin credentials provided in your seeder.
 
-📄 License
+## 📚 Documentation & Diagrams
+
+- **ERD:** [ERD WEB Cargotrace.png](./ERD%20WEB%20Cargotrace.png)
+- **System Architecture & Business Rules:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)
+- **REST API Reference:** [docs/API_DOCS.md](./docs/API_DOCS.md)
+
+## 👥 Demo Accounts (Seeder)
+
+After running `php artisan migrate --seed`:
+- **Admin:** `admin@cargotrace.com` / `password123`
+- **Operator:** `operator@cargotrace.com` / `password123`
+- **Customer:** `dinda@customer.com` / `password123`
+
+## 📄 License
 
 This project is open-source and available under the MIT License.

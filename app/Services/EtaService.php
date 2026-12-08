@@ -8,55 +8,54 @@ use Carbon\Carbon;
 class EtaService
 {
     /**
-     * Menghitung status delay berdasarkan expected_arrival dan estimated_arrival.
+     * Calculate delay status, hours, and severity from expected vs estimated arrival.
      */
-    public function calculateDelay(Shipment $shipment)
+    public function calculateDelay(Shipment $shipment): array
     {
-        // Pastikan tabel shipments memiliki kolom 'expected_arrival' dan 'estimated_arrival'
-        if (!$shipment->expected_arrival || !$shipment->estimated_arrival) {
+        if (! $shipment->expected_arrival || ! $shipment->estimated_arrival) {
             return [
                 'status' => 'UNKNOWN',
                 'delay_hours' => 0,
-                'message' => 'Data tanggal kedatangan belum lengkap.'
+                'severity' => 'NONE',
+                'message' => 'Data estimasi kedatangan (estimated_arrival) belum diisi.',
             ];
         }
 
         $expected = Carbon::parse($shipment->expected_arrival);
         $estimated = Carbon::parse($shipment->estimated_arrival);
 
-        // Jika estimasi melewati batas waktu yang diharapkan (Delay)
         if ($estimated->greaterThan($expected)) {
-            $delayHours = $expected->diffInHours($estimated);
+            $delayHours = (int) max(1, ceil($expected->floatDiffInHours($estimated)));
             $severity = $this->determineSeverity($delayHours);
 
             return [
                 'status' => 'DELAYED',
                 'delay_hours' => $delayHours,
                 'severity' => $severity,
-                'message' => "Pengiriman terlambat selama {$delayHours} jam."
+                'message' => "Pengiriman terlambat selama {$delayHours} jam ({$severity}).",
             ];
         }
 
-        // Jika tepat waktu atau lebih cepat
         return [
             'status' => 'ON_TIME',
             'delay_hours' => 0,
             'severity' => 'NONE',
-            'message' => 'Pengiriman berjalan sesuai jadwal.'
+            'message' => 'Pengiriman berjalan sesuai jadwal.',
         ];
     }
 
     /**
-     * Menentukan tingkat keparahan (severity) berdasarkan durasi delay (Sesuai Slide 8)
+     * Determine delay severity: 1-6h LOW, 7-24h MEDIUM, >24h HIGH.
      */
     private function determineSeverity(int $hours): string
     {
-        if ($hours > 0 && $hours <= 6) {
-            return 'LOW'; // 0-6 jam
-        } elseif ($hours > 6 && $hours <= 24) {
-            return 'MEDIUM'; // >6-24 jam
-        } else {
-            return 'HIGH'; // >24 jam
+        if ($hours <= 6) {
+            return 'LOW';
         }
+        if ($hours <= 24) {
+            return 'MEDIUM';
+        }
+
+        return 'HIGH';
     }
 }

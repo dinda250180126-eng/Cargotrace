@@ -6,21 +6,36 @@ use App\Models\AuditLog;
 use App\Models\Carrier;
 use App\Models\Location;
 use App\Models\Shipment;
+use App\Models\ShipmentException;
 use App\Models\User;
+use App\Services\EtaService;
+use App\Services\TrackingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ShipmentController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $query = Shipment::with(['origin', 'destination', 'carrier'])->latest('id');
+
         if (Auth::user()->role === 'customer') {
-            $shipments = Shipment::with(['origin', 'destination'])
-                ->where('customer_id', Auth::id())
-                ->get();
-        } else {
-            $shipments = Shipment::with(['origin', 'destination'])->get();
+            $query->where('customer_id', Auth::id());
         }
+
+        if ($search = trim((string) $request->input('search'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('tracking_number', 'LIKE', "%{$search}%")
+                    ->orWhere('cargo_type', 'LIKE', "%{$search}%")
+                    ->orWhere('current_location', 'LIKE', "%{$search}%");
+            });
+        }
+
+        if ($status = trim((string) $request->input('status'))) {
+            $query->where('status', $status);
+        }
+
+        $shipments = $query->paginate(10);
 
         return view('shipments.index', compact('shipments'));
     }
@@ -59,7 +74,7 @@ class ShipmentController extends Controller
         return view('shipments.create', compact('carriers', 'locations', 'customers'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, TrackingService $trackingService)
     {
         if (Auth::user()->role === 'customer') {
             abort(403, 'Unauthorized action.');
@@ -67,6 +82,7 @@ class ShipmentController extends Controller
 
         $validated = $this->validateShipment($request);
         $shipment = Shipment::create($validated);
+        $trackingService->recordInitialEvent($shipment, Auth::id());
 
         AuditLog::create([
             'user_name' => Auth::user()->name,
@@ -77,13 +93,17 @@ class ShipmentController extends Controller
         return redirect('/shipments')->with('success', 'Resi baru berhasil dibuat!');
     }
 
-    public function show(Shipment $shipment)
+    public function show(Shipment $shipment, EtaService $etaService)
     {
         if (Auth::user()->role === 'customer' && $shipment->customer_id !== Auth::id()) {
             abort(403, 'Unauthorized action. You can only view your own shipments.');
         }
 
-        return view('shipments.show', compact('shipment'));
+        $shipment->load(['origin', 'destination', 'carrier', 'trackingEvents.creator', 'exceptions']);
+        $etaAnalysis = $etaService->calculateDelay($shipment);
+        $allowedNextStatuses = TrackingService::VALID_TRANSITIONS[$shipment->status] ?? [];
+
+        return view('shipments.show', compact('shipment', 'etaAnalysis', 'allowedNextStatuses'));
     }
 
     public function destroy(Shipment $shipment)
@@ -113,17 +133,33 @@ class ShipmentController extends Controller
         $carriers = Carrier::all();
         $locations = Location::select('id', 'name')->get();
         $customers = User::where('role', 'customer')->get();
+        $allowedNextStatuses = TrackingService::VALID_TRANSITIONS[$shipment->status] ?? [];
 
-        return view('shipments.edit', compact('shipment', 'carriers', 'locations', 'customers'));
+        return view('shipments.edit', compact('shipment', 'carriers', 'locations', 'customers', 'allowedNextStatuses'));
     }
 
-    public function update(Request $request, Shipment $shipment)
+    public function update(Request $request, Shipment $shipment, TrackingService $trackingService)
     {
         if (Auth::user()->role === 'customer') {
             abort(403, 'Unauthorized action.');
         }
 
         $validated = $this->validateShipment($request, $shipment->id);
+        $newStatus = $validated['status'];
+        unset($validated['status']);
+
+        if ($newStatus !== $shipment->status) {
+            $trackingService->updateTrackingStatus(
+                $shipment,
+                $newStatus,
+                'Status diperbarui melalui halaman Edit Shipment.',
+                $validated['current_location'] ?? null,
+                null,
+                null,
+                Auth::id()
+            );
+        }
+
         $shipment->update($validated);
 
         AuditLog::create([
@@ -133,6 +169,89 @@ class ShipmentController extends Controller
         ]);
 
         return redirect('/shipments')->with('success', 'Data resi berhasil diperbarui!');
+    }
+
+    public function addTrackingEvent(Request $request, Shipment $shipment, TrackingService $trackingService)
+    {
+        if (Auth::user()->role === 'customer') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|string',
+            'location_name' => 'required|string|max:255',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'description' => 'nullable|string|max:1000',
+        ]);
+
+        $trackingService->updateTrackingStatus(
+            $shipment,
+            $validated['status'],
+            $validated['description'] ?? null,
+            $validated['location_name'],
+            isset($validated['latitude']) ? (float) $validated['latitude'] : null,
+            isset($validated['longitude']) ? (float) $validated['longitude'] : null,
+            Auth::id()
+        );
+
+        AuditLog::create([
+            'user_name' => Auth::user()->name,
+            'action' => 'UPDATE',
+            'description' => "Update tracking {$shipment->tracking_number} -> {$validated['status']} ({$validated['location_name']})",
+        ]);
+
+        return redirect()->route('shipments.show', $shipment)->with('success', 'Riwayat tracking berhasil ditambahkan!');
+    }
+
+    public function storeException(Request $request, Shipment $shipment)
+    {
+        if (Auth::user()->role === 'customer') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'type' => 'required|in:CUSTOMS_HOLD,WEATHER_DELAY,PORT_CONGESTION,DAMAGED,MISROUTED,DOCUMENTATION_ISSUE',
+            'severity' => 'required|in:LOW,MEDIUM,HIGH',
+            'status' => 'nullable|in:OPEN,INVESTIGATING,RESOLVED',
+            'description' => 'required|string|max:1000',
+        ]);
+
+        $status = $validated['status'] ?? 'OPEN';
+        ShipmentException::create([
+            'shipment_id' => $shipment->id,
+            'type' => $validated['type'],
+            'severity' => $validated['severity'],
+            'status' => $status,
+            'description' => $validated['description'],
+            'resolved_at' => $status === 'RESOLVED' ? now() : null,
+        ]);
+
+        AuditLog::create([
+            'user_name' => Auth::user()->name,
+            'action' => 'CREATE',
+            'description' => "Mencatat exception {$validated['type']} ({$validated['severity']}) pada resi {$shipment->tracking_number}",
+        ]);
+
+        return redirect()->route('shipments.show', $shipment)->with('success', 'Exception pengiriman berhasil dicatat!');
+    }
+
+    public function updateException(Request $request, ShipmentException $exception)
+    {
+        if (Auth::user()->role === 'customer') {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:OPEN,INVESTIGATING,RESOLVED',
+        ]);
+
+        $exception->update([
+            'status' => $validated['status'],
+            'resolved_at' => $validated['status'] === 'RESOLVED' ? now() : null,
+        ]);
+
+        return redirect()->route('shipments.show', $exception->shipment_id)->with('success', 'Status exception berhasil diperbarui!');
     }
 
     /**
@@ -148,13 +267,15 @@ class ShipmentController extends Controller
             'tracking_number' => $uniqueRule,
             'customer_id' => 'required|exists:users,id',
             'carrier_id' => 'nullable|exists:carriers,id',
-            'status' => 'required|in:CREATED,BOOKED,PICKED_UP,IN_TRANSIT,DELIVERED',
+            'status' => 'required|in:CREATED,BOOKED,PICKED_UP,IN_TRANSIT,DELAYED,EXCEPTION,DELIVERED,CANCELLED,RETURNED',
             'weight' => 'required|numeric',
             'origin_id' => 'required|exists:locations,id',
             'destination_id' => 'required|exists:locations,id',
             'cargo_type' => 'required|string',
             'expected_departure' => 'required|date',
             'expected_arrival' => 'required|date',
+            'estimated_arrival' => 'nullable|date',
+            'current_location' => 'nullable|string|max:255',
             'exception_note' => 'nullable|string',
         ]);
     }
